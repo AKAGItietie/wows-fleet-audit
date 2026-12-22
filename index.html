@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>战舰世界（亚/欧/美服）· 未开舰船统计</title>
+<style>
+  :root { --bg:#f4f6f9; --card:#ffffff; --ink:#1f2a37; --muted:#6b7787; --line:#e5e9ef;
+          --blue:#2f6fed; --blue-soft:#dbe6ff; --red:#e5484d; --ok:#067647; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink);
+         font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif; font-size:14px; line-height:1.65; }
+  .top { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .top .brand { font-weight:700; font-size:16px; letter-spacing:.3px; }
+  .top .brand span { color:var(--blue); }
+  .top .badge { font-size:12px; color:var(--muted); }
+  .wrap { max-width:1080px; margin:0 auto; padding:22px 18px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:14px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  h2 small { font-weight:400; color:var(--muted); font-size:12px; margin-left:8px; }
+  .lead { color:#475569; margin:0; }
+  .step-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .stepno { width:24px; height:24px; border-radius:50%; background:var(--blue); color:#fff; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  input[type=text] { padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; font-family:Consolas,monospace; width:360px; max-width:100%; }
+  select { padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; background:#fff; color:inherit; }
+  button { font:inherit; cursor:pointer; border-radius:8px; padding:8px 16px; border:1px solid transparent; }
+  button.primary { background:var(--blue); color:#fff; }
+  button.primary:hover { background:#245cd0; }
+  button.ghost { background:#fff; color:#334155; border-color:#cbd5e1; }
+  button.ghost:hover { background:#f8fafc; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .ok { color:var(--ok); }
+  .notice { border-radius:8px; padding:9px 13px; margin-bottom:12px; font-size:13.5px; }
+  .notice.err { background:#fdecec; border:1px solid #f5c2c0; color:#b42318; }
+  .notice.ok { background:#e7f6ec; border:1px solid #b7e4c7; color:var(--ok); }
+  .hidden { display:none !important; }
+  details { margin-top:8px; font-size:13px; color:#475569; }
+  details summary { cursor:pointer; color:var(--blue); }
+  details ol { margin:6px 0 0 18px; padding:0; }
+  code, .mono { font-family:Consolas,monospace; font-size:12.5px; background:#f1f5f9; padding:1px 5px; border-radius:4px; }
+  .spin { display:inline-block; width:13px; height:13px; border:2px solid #c7d2fe; border-top-color:var(--blue); border-radius:50%; animation:sp .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+
+  /* results */
+  .kp { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:14px; }
+  .kcard { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+  .kcard .k { font-size:12px; color:var(--muted); }
+  .kcard .v { font-size:28px; font-weight:700; line-height:1.25; margin-top:2px; }
+  .kcard .n { font-size:12px; color:var(--muted); }
+  .kcard.red .v { color:var(--red); }
+  .kcard.blue .v { color:var(--blue); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  #results section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:14px; }
+  .brow { display:flex; align-items:center; gap:10px; margin:5px 0; }
+  .blabel { width:72px; text-align:right; color:#334155; font-size:13px; flex:none; }
+  .btrack { height:16px; background:#eef1f6; border-radius:4px; position:relative; overflow:hidden; flex:1; min-width:0; }
+  .bfill { position:absolute; left:0; top:0; height:100%; background:var(--blue-soft); }
+  .bnever { position:absolute; left:0; top:0; height:100%; background:var(--red); opacity:.88; }
+  .bval { width:104px; font-size:12.5px; color:#475569; flex:none; }
+  .bval b { color:var(--red); font-size:14px; }
+  .bval span { color:var(--muted); }
+  .legend { font-size:12px; color:var(--muted); margin-top:8px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; color:var(--muted); font-weight:600; font-size:12px; padding:8px; border-bottom:1px solid var(--line); position:sticky; top:0; background:#fff; }
+  td { padding:7px 8px; border-bottom:1px solid #f0f2f6; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; color:#64748b; }
+  td.mono { font-family:Consolas,monospace; font-size:12px; color:#94a3b8; }
+  td.shipname { font-weight:600; }
+  tr:hover td { background:#fafbff; }
+  .tablewrap { max-height:620px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .tier { display:inline-block; min-width:30px; text-align:center; padding:1px 7px; border-radius:20px; font-size:12px; font-weight:700; background:#eef2f7; color:#334155; }
+  .tier.t11, .tier.t10 { background:#fee2e2; color:#b91c1c; }
+  .tier.t9 { background:#ffedd5; color:#b45309; }
+  .tier.t8 { background:#fef3c7; color:#92400e; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:4px; font-size:12px; white-space:nowrap; }
+  .tag-gold { background:#fdf3d7; color:#92700c; }
+  .tag-special { background:#ede9fe; color:#5b21b6; }
+  .tag-event { background:#d1fae5; color:#065f46; }
+  .tag-tech { background:#e8eef7; color:#3b5bdb; }
+  .callout { background:#fff8e6; border:1px solid #f5e0a3; border-radius:8px; padding:10px 14px; font-size:13px; margin-top:10px; }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:0 0 12px; }
+  .note { font-size:13px; color:#475569; }
+  .note li { margin:4px 0; }
+  .foot { color:#94a3b8; font-size:12px; margin-top:8px; text-align:right; }
+  footer { color:#94a3b8; font-size:12px; margin-top:8px; line-height:1.8; }
+
+  @media (max-width:860px) {
+    .kp { grid-template-columns:repeat(2,1fr); }
+    .grid2 { grid-template-columns:1fr; }
+    .bval { width:96px; }
+    #natGrid { grid-template-columns:1fr !important; }
+  }
+  @page { size:A4; margin:11mm 9mm; }
+  @media print {
+    html, body { background:#fff !important; }
+    body { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; font-size:12px; }
+    .top, footer, .no-print, .notice { display:none !important; }
+    .wrap { max-width:none; padding:0; }
+    #results section, .kcard { break-inside:avoid; }
+    .kp { grid-template-columns:repeat(4,1fr) !important; }
+    .grid2 { grid-template-columns:1fr 1fr !important; gap:10px; }
+    .tablewrap { max-height:none !important; overflow:visible !important; border:none !important; }
+    th { position:static !important; }
+    tr { break-inside:avoid; }
+    td { padding:5px 8px; }
+    h2, h1 { break-after:avoid; }
+    .foot { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">WoWS <span>舰队体检</span> · 未开舰船统计</div>
+  <div class="badge">非官方工具 · 支持亚服 / 欧服 / 美服 · 数据来自 Wargaming 公开 API · 全部在你的浏览器本地处理</div>
+</div>
+
+<div class="wrap">
+
+  <div id="notice" class="notice hidden"></div>
+
+  <section class="card">
+    <h1>战舰世界（亚服 / 欧服 / 美服）· 未开舰船统计</h1>
+    <p class="lead">查一查你的港口里有多少艘船从来没开出去过。没有后端服务器：你的授权令牌只保存在本机浏览器 localStorage 里，请求由浏览器直接发往 Wargaming 官方 API。</p>
+  </section>
+
+  <!-- Step 1 -->
+  <section class="card no-print" id="step1">
+    <div class="step-head"><div class="stepno">1</div><h2>填写 application_id</h2></div>
+    <div class="row">
+      <input type="text" id="appId" placeholder="32 位十六进制，例如 0123456789abcdef0123456789abcdef" autocomplete="off" spellcheck="false" maxlength="40">
+      <button class="ghost" id="saveAppBtn">保存</button>
+      <span class="muted" id="appIdState"></span>
+    </div>
+    <details>
+      <summary>还没有？点这里看怎么申请（免费，约 1 分钟）</summary>
+      <ol>
+        <li>打开 <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener noreferrer">developers.wargaming.net/applications</a>，用 Wargaming 账号登录；</li>
+        <li>点 <b>Add application</b>，类型选 <b>Standalone / Mobile</b>（独立应用，不需要 IP 白名单），名字随意；</li>
+        <li>在列表里复制 <b>application_id</b>（32 位十六进制）填到上面；</li>
+        <li>application_id 相当于应用的身份标识，按 Wargaming 的要求请不要公开分享它——所以本工具不内置任何 ID，只存在你自己的浏览器里。</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- Step 2 -->
+  <section class="card no-print" id="step2">
+    <div class="step-head"><div class="stepno">2</div><h2>选择区服并授权 Wargaming 账号</h2></div>
+    <div class="row" style="margin-bottom:10px">
+      <label class="muted" for="realmSelect">区服</label>
+      <select id="realmSelect">
+        <option value="asia">亚服 (Asia)</option>
+        <option value="eu">欧服 (EU)</option>
+        <option value="na">美服 (NA)</option>
+      </select>
+      <span class="muted">同一个 application_id 三个区服通用；切换区服后需分别授权。</span>
+    </div>
+    <div id="authBox"></div>
+    <p class="muted" style="margin:8px 0 0">授权在 Wargaming 官方页面（对应区服的 api.worldoftanks.*）完成，本页面看不到也不会保存你的账号密码；令牌有效期约 14 天，只用于只读查询（港口清单、各舰场次）。</p>
+  </section>
+
+  <!-- Step 3 -->
+  <section class="card no-print" id="step3">
+    <div class="step-head"><div class="stepno">3</div><h2>开始统计</h2></div>
+    <div class="row">
+      <button class="primary" id="runBtn" disabled>开始统计</button>
+      <span class="muted" id="progress"></span>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <div id="results" class="hidden"></div>
+
+  <footer>
+    本工具与 Wargaming 无关联，属社区爱好者作品。只读查询，不修改账号数据。数据口径与已知问题见上方「口径与说明」。<br>
+    作者：<b>救兵鸽</b> · 感谢 <a href="https://wows.shinoaki.com/" target="_blank" rel="noopener noreferrer">yuyuko 百科</a>（wows.shinoaki.com）提供舰船资料与图鉴外舰船命名。
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 常量 ================= */
+  /* 三个官方区服（application_id 通用；俄服已迁至 Lesta，不在此列） */
+  var REALMS = {
+    asia: { label: '亚服', api: 'https://api.worldofwarships.asia/wows/', auth: 'https://api.worldoftanks.asia/wot/auth/login/' },
+    eu:   { label: '欧服', api: 'https://api.worldofwarships.eu/wows/',   auth: 'https://api.worldoftanks.eu/wot/auth/login/' },
+    na:   { label: '美服', api: 'https://api.worldofwarships.com/wows/',  auth: 'https://api.worldoftanks.com/wot/auth/login/' }
+  };
+  var YUYUKO = 'https://v3-api.wows.shinoaki.com/public/wows/encyclopedia/ship/info';
+  var K = { app: 'wfa.appId', realm: 'wfa.realm', tokens: 'wfa.tokens', pending: 'wfa.pendingRealm', enc: 'wfa.enc.v2.' };
+  var ENC_TTL = 7 * 24 * 3600 * 1000;
+  var TYPE_ZH = { Battleship: '战列舰', Cruiser: '巡洋舰', Destroyer: '驱逐舰', AirCarrier: '航空母舰', Submarine: '潜艇' };
+  var TYPE_ORDER = ['Battleship', 'Cruiser', 'Destroyer', 'AirCarrier', 'Submarine'];
+  var NATION_ZH = {
+    usa: '美国', japan: '日本', ussr: '苏联', germany: '德国', uk: '英国', france: '法国', italy: '意大利',
+    pan_asia: '泛亚', commonwealth: '英联邦', pan_america: '泛美', europe: '欧洲', netherlands: '荷兰',
+    spain: '西班牙', events: '活动', poland: '波兰'
+  };
+  var CAT_ZH = { premium: '金币/加值', special: '特种', tech: '科技树', event: '活动船' };
+  var CAT_ORDER = ['premium', 'special', 'event', 'tech'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function qs(o) {
+    var u = new URLSearchParams();
+    Object.keys(o).forEach(function (k) { u.set(k, o[k]); });
+    return u.toString();
+  }
+  function fmtTime(sec) {
+    if (!sec) return '未知';
+    var d = new Date(sec * 1000), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  /* ================= 存储 ================= */
+  function lsGet(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function getAppId() { return String(lsGet(K.app, '') || '').trim().toLowerCase(); }
+  function getRealm() { var r = String(lsGet(K.realm, 'asia') || 'asia'); return REALMS[r] ? r : 'asia'; }
+  function R() { return REALMS[getRealm()]; }
+  function getTokens() {
+    var m = lsGet(K.tokens, null);
+    if (!m || typeof m !== 'object') m = {};
+    // 兼容旧版（单令牌 key: wfa.token）
+    var old = lsGet('wfa.token', null);
+    if (old && old.access_token) {
+      if (!m[old.realm || 'asia']) m[old.realm || 'asia'] = old;
+      lsDel('wfa.token');
+      lsSet(K.tokens, m);
+    }
+    return m;
+  }
+  function getToken() { var t = getTokens()[getRealm()]; return (t && t.access_token) ? t : null; }
+  function setToken(realm, t) { var m = getTokens(); m[realm] = t; lsSet(K.tokens, m); }
+  function clearToken() { var m = getTokens(); delete m[getRealm()]; lsSet(K.tokens, m); }
+  function tokenExpired(t) { return !!(t && t.expires_at && t.expires_at * 1000 < Date.now()); }
+
+  /* ================= 提示 ================= */
+  function showNotice(text, cls) {
+    var n = $('notice');
+    n.className = 'notice ' + (cls || 'err');
+    n.textContent = text;
+    n.classList.remove('hidden');
+    try { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+  }
+  function clearNotice() { $('notice').className = 'notice hidden'; $('notice').textContent = ''; }
+
+  /* ================= 授权 ================= */
+  function redirectUri() { return location.origin + location.pathname; }
+
+  function startAuth() {
+    var app = getAppId();
+    if (!/^[0-9a-f]{32}$/.test(app)) { showNotice('请先在第一步填写正确的 application_id（32 位十六进制）。'); return; }
+    if (location.protocol === 'file:') {
+      showNotice('当前页面是以 file:// 方式打开的，Wargaming 无法把授权结果回跳到本地文件。请把页面部署到 GitHub Pages，或在本地运行 python -m http.server 后用 http://127.0.0.1:8000/ 打开。');
+      return;
+    }
+    clearNotice();
+    lsSet(K.pending, getRealm());
+    location.href = R().auth + '?' + qs({ application_id: app, redirect_uri: redirectUri(), display: 'page' });
+  }
+
+  function handleCallback() {
+    var p = new URLSearchParams(location.search);
+    var status = p.get('status');
+    if (!status) return;
+    if (status === 'ok' && p.get('access_token')) {
+      var pr = lsGet(K.pending, 'asia');
+      var realm = REALMS[pr] ? pr : 'asia';
+      lsDel(K.pending);
+      var t = {
+        access_token: p.get('access_token'),
+        expires_at: Number(p.get('expires_at') || 0),
+        account_id: Number(p.get('account_id') || 0),
+        nickname: p.get('nickname') || '',
+        realm: realm
+      };
+      setToken(realm, t);
+      lsSet(K.realm, realm);
+      showNotice('授权成功（' + REALMS[realm].label + '）：' + (t.nickname || '') + '（account_id ' + t.account_id + '）。现在可以点「开始统计」了。', 'ok');
+    } else {
+      lsDel(K.pending);
+      showNotice('授权未完成：' + (p.get('message') || p.get('code') || status) + '。可以再点一次授权重试。');
+    }
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  }
+
+  function refreshUI() {
+    var app = getAppId();
+    var realm = getRealm();
+    var t = getToken();
+    $('realmSelect').value = realm;
+    $('appId').value = app;
+    if (!app) $('appIdState').textContent = '未填写';
+    else if (/^[0-9a-f]{32}$/.test(app)) $('appIdState').textContent = '已保存 ✓';
+    else $('appIdState').textContent = '格式不对：应为 32 位十六进制';
+
+    var box = $('authBox');
+    if (t) {
+      var exp = tokenExpired(t);
+      box.innerHTML =
+        '<div class="notice ' + (exp ? 'err' : 'ok') + '" style="margin:0 0 10px">' +
+        (exp ? '令牌已过期（' + fmtTime(t.expires_at) + '），请重新授权。' : '已授权：<b>' + esc(t.nickname) + '</b>（account_id ' + esc(t.account_id) + '）· 令牌有效期至 ' + fmtTime(t.expires_at)) +
+        '</div><div class="row"><button class="ghost" id="reauthBtn">' + (exp ? '重新授权' : '重新授权（换号）') + '</button><button class="ghost" id="clearTokenBtn">清除令牌</button></div>';
+      $('reauthBtn').onclick = startAuth;
+      $('clearTokenBtn').onclick = function () { clearToken(); clearNotice(); refreshUI(); };
+    } else {
+      box.innerHTML = '<div class="row"><button class="primary" id="authBtn">登录并授权（' + esc(REALMS[realm].label) + '）</button><span class="muted">点击后会跳到 Wargaming 官方登录页，登录并点 Confirm 后自动跳回本页。</span></div>';
+      $('authBtn').onclick = startAuth;
+    }
+    var ready = !!t && !tokenExpired(t) && /^[0-9a-f]{32}$/.test(app) && !busy;
+    $('runBtn').disabled = !ready;
+  }
+
+  /* ================= 接口 ================= */
+  function apiError(j, httpStatus) {
+    var e = (j && j.error) || {};
+    var msg = e.message || ('HTTP ' + httpStatus);
+    var code = e.code ? '（代码 ' + e.code + '）' : '';
+    if (e.message === 'INVALID_APPLICATION_ID') msg = 'application_id 无效，请检查第一步';
+    else if (e.message === 'ACCESS_TOKEN_INVALID' || e.message === 'ACCESS_TOKEN_EXPIRED' || e.code === 403) msg = '令牌无效或已过期，请重新授权';
+    else if (e.message === 'HIDDEN') msg = '该账号隐藏了资料，无法查询';
+    return new Error('Wargaming 接口返回错误：' + msg + code);
+  }
+
+  async function apiGet(url) {
+    var res;
+    try { res = await fetch(url, { cache: 'no-store' }); }
+    catch (e) { throw new Error('网络请求失败，请检查网络连接后重试'); }
+    var j;
+    try { j = await res.json(); } catch (e) { throw new Error('接口返回了非 JSON 内容（HTTP ' + res.status + '）'); }
+    if (!j || j.status !== 'ok') throw apiError(j, res.status);
+    return j;
+  }
+
+  function encKey() { return K.enc + getRealm(); }
+
+  function getEncCache() {
+    var c = lsGet(encKey(), null);
+    if (c && c.ts && c.data && (Date.now() - c.ts) < ENC_TTL) return c.data;
+    return null;
+  }
+
+  async function loadEncyclopedia(setProgress) {
+    var cached = getEncCache();
+    if (cached) return cached;
+    var all = {};
+    for (var page = 1; page <= 30; page++) {
+      setProgress('加载舰船图鉴… 第 ' + page + ' 页（首次使用需要，之后会缓存 7 天）');
+      var j = await apiGet(R().api + 'encyclopedia/ships/?' + qs({
+        application_id: getAppId(), language: 'zh-cn',
+        fields: 'ship_id,name,tier,type,nation,is_premium,is_special',
+        limit: '100', page_no: String(page)
+      }));
+      var d = j.data || {}, keys = Object.keys(d), added = 0;
+      keys.forEach(function (k) { if (d[k]) { all[k] = d[k]; added++; } });
+      if (keys.length < 100) break;
+      await sleep(120);
+    }
+    if (Object.keys(all).length < 100) throw new Error('舰船图鉴加载不完整，请稍后重试');
+    lsSet(encKey(), { ts: Date.now(), data: all });
+    return all;
+  }
+
+  // 官方图鉴里没有词条的舰船（活动船 / 隐藏船）→ 用 yuyuko 百科补名字
+  async function resolveByYuyuko(sid) {
+    try {
+      var res = await fetch(YUYUKO + '?server=' + encodeURIComponent(getRealm()) + '&shipId=' + encodeURIComponent(sid),
+        { headers: { 'Yuyuko-Client-Type': 'web;1.0' } });
+      var j = await res.json();
+      if (j && j.code === 200 && j.data && j.data.nameCn) {
+        var d = j.data;
+        var cat = d.groupType === 'event' ? 'event' : 'special';
+        return { name: d.nameCn, tier: Number(d.level) || 0, type: d.shipType || '', nation: d.country || '', cat: cat };
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  /* ================= 统计 ================= */
+  var busy = false;
+  var lastRecs = null;
+
+  function setBusy(b) {
+    busy = b;
+    $('runBtn').textContent = b ? '统计中…' : '开始统计';
+    refreshUI();
+  }
+  function setProgress(txt) {
+    $('progress').innerHTML = txt ? '<span class="spin"></span>' + esc(txt) : '';
+  }
+
+  async function run() {
+    clearNotice();
+    var app = getAppId(), tok = getToken();
+    if (!/^[0-9a-f]{32}$/.test(app)) { showNotice('请先在第一步填写并保存 application_id。'); return; }
+    if (!tok) { showNotice('请先完成第二步授权。'); return; }
+    if (tokenExpired(tok)) { showNotice('令牌已过期，请重新授权。'); refreshUI(); return; }
+
+    setBusy(true);
+    $('results').classList.add('hidden');
+    var api = R().api;
+    try {
+      // 1) 港口清单
+      setProgress('读取港口舰船清单…（' + R().label + '）');
+      var infoJ = await apiGet(api + 'account/info/?' + qs({
+        application_id: app, account_id: tok.account_id, access_token: tok.access_token,
+        extra: 'private.port', fields: 'account_id,nickname,private.port'
+      }));
+      var info = infoJ.data && infoJ.data[String(tok.account_id)];
+      if (!info) throw new Error('没有查到该账号的信息（账号不存在，或资料被隐藏）');
+      var port = (info.private && info.private.port) ? info.private.port : [];
+      if (!port.length) throw new Error('官方接口没有返回在港舰船清单（private.port 为空）');
+
+      // 2) 各舰场次
+      setProgress('读取各舰战斗场次…（在港 ' + port.length + ' 艘）');
+      var statsJ = await apiGet(api + 'ships/stats/?' + qs({
+        application_id: app, account_id: tok.account_id, access_token: tok.access_token,
+        in_garage: '1', fields: 'ship_id,battles'
+      }));
+      var statsArr = (statsJ.data && statsJ.data[String(tok.account_id)]) || [];
+      var battlesMap = new Map();
+      statsArr.forEach(function (s) { battlesMap.set(Number(s.ship_id), Number(s.battles) || 0); });
+
+      // 3) 舰船图鉴
+      var enc = await loadEncyclopedia(setProgress);
+
+      // 4) 图鉴里没有的船 → yuyuko 补全
+      var unknown = port.map(Number).filter(function (sid) { return !enc[String(sid)]; });
+      var extraMeta = {};
+      if (unknown.length) {
+        setProgress('补全图鉴外舰船的名称…（' + unknown.length + ' 艘）');
+        for (var i = 0; i < unknown.length; i++) {
+          var m = await resolveByYuyuko(unknown[i]);
+          if (m) extraMeta[unknown[i]] = m;
+        }
+      }
+
+      // 5) 组装
+      var recs = port.map(function (sid) {
+        sid = Number(sid);
+        var e = enc[String(sid)], meta;
+        if (e) {
+          meta = { name: e.name, tier: Number(e.tier) || 0, type: e.type || '', nation: e.nation || '',
+                   cat: e.is_special ? 'special' : (e.is_premium ? 'premium' : 'tech') };
+        } else if (extraMeta[sid]) {
+          meta = extraMeta[sid];
+        } else {
+          meta = { name: '未知舰船（' + sid + '）', tier: 0, type: '', nation: '', cat: 'special' };
+        }
+        var b = battlesMap.has(sid) ? battlesMap.get(sid) : 0;
+        return { sid: sid, name: meta.name, tier: meta.tier, type: meta.type, nation: meta.nation, cat: meta.cat, battles: b, played: b > 0 };
+      });
+
+      lastRecs = recs;
+      render(recs, info.nickname || tok.nickname || '', tok.account_id);
+      setProgress('');
+      showNotice('统计完成：在港 ' + recs.length + ' 艘，其中从未开过 ' + recs.filter(function (r) { return !r.played; }).length + ' 艘。', 'ok');
+    } catch (err) {
+      setProgress('');
+      showNotice(err && err.message ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* ================= 渲染 ================= */
+  function tierLabel(t) { return t === 11 ? '★' : (t ? 'T' + t : '?'); }
+  function tierShort(t) { return t === 11 ? '★' : (t ? 'T' + t : '?'); }
+
+  function barRows(rows, labelFn) {
+    var mx = 1;
+    rows.forEach(function (r) { if (r[1] > mx) mx = r[1]; });
+    return rows.map(function (r) {
+      var own = r[1], nev = r[2];
+      return '<div class="brow"><div class="blabel">' + esc(labelFn(r[0])) + '</div>' +
+        '<div class="btrack"><div class="bfill" style="width:' + (own / mx * 100).toFixed(1) + '%"></div>' +
+        '<div class="bnever" style="width:' + (nev / mx * 100).toFixed(1) + '%"></div></div>' +
+        '<div class="bval"><b>' + nev + '</b> 未开 <span>/ ' + own + ' 艘</span></div></div>';
+    }).join('');
+  }
+
+  function groupBy(recs, keyFn, order) {
+    var m = new Map();
+    recs.forEach(function (r) {
+      var k = keyFn(r);
+      if (!m.has(k)) m.set(k, { owned: 0, never: 0 });
+      var o = m.get(k); o.owned++; if (!r.played) o.never++;
+    });
+    var keys = order ? order.filter(function (k) { return m.has(k); }) : Array.from(m.keys());
+    if (!order) keys.sort(function (a, b) { var x = m.get(b).never - m.get(a).never; return x !== 0 ? x : m.get(b).owned - m.get(a).owned; });
+    return keys.map(function (k) { return [k, m.get(k).owned, m.get(k).never]; });
+  }
+
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadCSV(filename, rows) {
+    var csv = '\ufeff' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+
+  function sortRecs(recs) {
+    return recs.slice().sort(function (a, b) {
+      if (b.tier !== a.tier) return b.tier - a.tier;
+      var ta = TYPE_ORDER.indexOf(a.type), tb = TYPE_ORDER.indexOf(b.type);
+      if (ta !== tb) return (ta < 0 ? 9 : ta) - (tb < 0 ? 9 : tb);
+      if (b.battles !== a.battles) return b.battles - a.battles;
+      return String(a.name).localeCompare(String(b.name), 'zh');
+    });
+  }
+
+  function render(recs, nickname, accountId) {
+    var total = recs.length;
+    var played = recs.filter(function (r) { return r.played; });
+    var never = recs.filter(function (r) { return !r.played; });
+    var neverSorted = sortRecs(never);
+    var pct = function (n, d) { return d ? Math.round(n / d * 100) + '%' : '0%'; };
+    var cnt = function (pred) { return never.filter(pred).length; };
+    var nPrem = cnt(function (r) { return r.cat === 'premium'; });
+    var nSpec = cnt(function (r) { return r.cat === 'special'; });
+    var nEvent = cnt(function (r) { return r.cat === 'event'; });
+    var nTech = cnt(function (r) { return r.cat === 'tech'; });
+    var goldish = neverSorted.filter(function (r) { return r.cat !== 'tech'; });
+    var goldishNames = goldish.slice(0, 12).map(function (r) { return r.name + '（' + tierShort(r.tier) + ' ' + (TYPE_ZH[r.type] || '舰船') + '）'; }).join('、');
+
+    var byTier = groupBy(recs, function (r) { return r.tier; }, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    var tierRows = byTier.slice().reverse();
+    var byType = groupBy(recs, function (r) { return r.type; }, TYPE_ORDER);
+    var byCat = groupBy(recs, function (r) { return r.cat; }, CAT_ORDER);
+    var byNat = groupBy(recs, function (r) { return r.nation; });
+    byNat.sort(function (a, b) { return (a[0] === 'events') - (b[0] === 'events') || b[2] - a[2] || b[1] - a[1]; });
+
+    var catCls = { premium: 'tag-gold', special: 'tag-special', event: 'tag-event', tech: 'tag-tech' };
+    var rowsHtml = neverSorted.map(function (r, i) {
+      return '<tr><td class="num">' + (i + 1) + '</td><td class="shipname">' + esc(r.name) + '</td>' +
+        '<td><span class="tier t' + r.tier + '">' + tierLabel(r.tier) + '</span></td>' +
+        '<td>' + esc(TYPE_ZH[r.type] || '—') + '</td><td>' + esc(NATION_ZH[r.nation] || r.nation || '—') + '</td>' +
+        '<td><span class="tag ' + (catCls[r.cat] || 'tag-special') + '">' + esc(CAT_ZH[r.cat] || r.cat) + '</span></td>' +
+        '<td class="num mono">' + r.sid + '</td></tr>';
+    }).join('');
+
+    var oneBattle = played.filter(function (r) { return r.battles === 1; }).length;
+    var low3 = played.filter(function (r) { return r.battles <= 3; }).length;
+    var half = Math.ceil(byNat.length / 2);
+
+    var html =
+      '<div class="toolbar no-print">' +
+      '<button class="ghost" id="dlNeverBtn">下载「未开船」CSV（' + never.length + ' 艘）</button>' +
+      '<button class="ghost" id="dlAllBtn">下载「全部在港舰船」CSV（' + total + ' 艘）</button>' +
+      '<button class="ghost" id="printBtn">打印 / 存为 PDF</button>' +
+      '<span class="muted">玩家 <b>' + esc(nickname) + '</b> · ' + esc(R().label) + ' · account_id ' + esc(accountId) + ' · ' + new Date().toLocaleString('zh-CN', { hour12: false }) + '</span>' +
+      '</div>' +
+      '<div class="kp">' +
+      '<div class="kcard"><div class="k">港口舰船总数</div><div class="v">' + total + '</div><div class="n">官方 private.port 清单</div></div>' +
+      '<div class="kcard blue"><div class="k">至少开过 1 场</div><div class="v">' + played.length + '</div><div class="n">占 ' + pct(played.length, total) + '</div></div>' +
+      '<div class="kcard red"><div class="k">从未开过（0 场）</div><div class="v">' + never.length + '</div><div class="n">占 ' + pct(never.length, total) + '</div></div>' +
+      '<div class="kcard red"><div class="k">未开船里的金币 / 特种 / 活动船</div><div class="v">' + (nPrem + nSpec + nEvent) + '</div><div class="n">金币 ' + nPrem + ' · 特种 ' + nSpec + ' · 活动 ' + nEvent + ' · 科技树 ' + nTech + '</div></div>' +
+      '</div>' +
+      '<div class="grid2">' +
+      '<section><h2>按等级分布 <small>红色 = 未开过，浅蓝 = 已开过</small></h2>' + barRows(tierRows, tierLabel) +
+      '<div class="legend"><i style="background:var(--red)"></i>未开过（叠在左侧）<i style="background:var(--blue-soft)"></i>条长 = 拥有艘数</div></section>' +
+      '<section><h2>按舰种分布 <small>未开艘数 / 拥有艘数</small></h2>' + barRows(byType, function (k) { return TYPE_ZH[k] || k || '未知'; }) +
+      '<h2 style="margin-top:16px">按获取类型 <small>未开艘数 / 拥有艘数</small></h2>' + barRows(byCat, function (k) { return CAT_ZH[k] || k; }) + '</section>' +
+      '</div>' +
+      '<section><h2>按国家分布 <small>按未开艘数排序</small></h2>' +
+      '<div id="natGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:0 26px">' +
+      '<div>' + barRows(byNat.slice(0, half), function (k) { return NATION_ZH[k] || k || '未知'; }) + '</div>' +
+      '<div>' + barRows(byNat.slice(half), function (k) { return NATION_ZH[k] || k || '未知'; }) + '</div>' +
+      '</div></section>' +
+      '<section><h2>从未开过的船 · 完整清单（' + never.length + ' 艘） <small>按等级从高到低</small></h2>' +
+      '<div class="tablewrap"><table><thead><tr><th>#</th><th>舰船</th><th>等级</th><th>舰种</th><th>国家</th><th>类别</th><th style="text-align:right">ship_id</th></tr></thead><tbody>' +
+      (rowsHtml || '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:18px">没有未开过的船，全舰队都出战过 🎉</td></tr>') +
+      '</tbody></table></div>' +
+      (goldish.length ? '<div class="callout">未开的 ' + never.length + ' 艘里 <b>' + (nPrem + nSpec + nEvent) + ' 艘</b>是金币 / 特种 / 活动船（' + nPrem + ' 金币 + ' + nSpec + ' 特种 + ' + nEvent + ' 活动），只有 ' + nTech + ' 艘是科技树银币船。例如：' + esc(goldishNames) + (goldish.length > 12 ? ' 等' : '') + '。</div>' : '') +
+      '</section>' +
+      '<section class="note"><h2>口径与说明</h2><ul>' +
+      '<li><b>在港舰船 = ' + total + ' 艘</b>：来自官方 <span class="mono">wows/account/info?extra=private.port</span>（需 access_token；当前区服：' + esc(R().label) + '）。</li>' +
+      '<li><b>是否开过</b>：以官方 <span class="mono">wows/ships/stats</span> 的 <span class="mono">battles</span> 字段（全部模式合计场次）判断；不在该接口返回内的在港船 = 0 场 = 从未开过，共 ' + never.length + ' 艘。开过的 ' + played.length + ' 艘里，只开过 1 场的 ' + oneBattle + ' 艘、≤3 场的 ' + low3 + ' 艘。</li>' +
+      '<li><b>口径差异</b>：<span class="mono">ships/stats?in_garage=1</span> 可能还会多返回<b>已不在港口</b>的船（例如版本回收的试验型战舰、旧活动船 ID）。这些船不在 <span class="mono">private.port</span> 里，<b>未计入</b>「拥有」。</li>' +
+      '<li><b>图鉴外舰船</b>：官方图鉴没有词条的活动船 / 隐藏船（例如「远征者」），名称与等级由 yuyuko 百科（wows.shinoaki.com）补全。</li>' +
+      '<li>只读查询，不改动账号；令牌只保存在你自己的浏览器 localStorage，有效期约 14 天；application_id 由你自己在 Wargaming 开发者后台注册。</li>' +
+      '</ul><div class="foot">数据时间：' + new Date().toLocaleString('zh-CN', { hour12: false }) + ' · WoWS 舰队体检 · 作者：救兵鸽 · 感谢 yuyuko 百科</div></section>';
+
+    var box = $('results');
+    box.innerHTML = html;
+    box.classList.remove('hidden');
+
+    $('dlNeverBtn').onclick = function () {
+      var rows = [['ship_id', '名称', '等级', '舰种', '国家', '类别', '战斗场次']];
+      neverSorted.forEach(function (r) { rows.push([r.sid, r.name, tierLabel(r.tier), TYPE_ZH[r.type] || '', NATION_ZH[r.nation] || r.nation || '', CAT_ZH[r.cat] || '', r.battles]); });
+      downloadCSV('从未开过的船清单_' + never.length + '艘.csv', rows);
+    };
+    $('dlAllBtn').onclick = function () {
+      var rows = [['ship_id', '名称', '等级', '舰种', '国家', '类别', '战斗场次', '是否开过']];
+      sortRecs(recs).forEach(function (r) { rows.push([r.sid, r.name, tierLabel(r.tier), TYPE_ZH[r.type] || '', NATION_ZH[r.nation] || r.nation || '', CAT_ZH[r.cat] || '', r.battles, r.played ? '是' : '否']); });
+      downloadCSV('全部港口舰船_' + total + '艘.csv', rows);
+    };
+    $('printBtn').onclick = function () { window.print(); };
+    try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+  }
+
+  /* ================= 启动 ================= */
+  function boot() {
+    handleCallback();
+    refreshUI();
+
+    $('saveAppBtn').onclick = function () {
+      var v = $('appId').value.trim().toLowerCase();
+      if (!/^[0-9a-f]{32}$/.test(v)) { showNotice('application_id 应该是 32 位十六进制字符（0-9、a-f）。'); return; }
+      lsSet(K.app, v);
+      clearNotice();
+      refreshUI();
+      showNotice('application_id 已保存在本机浏览器。', 'ok');
+    };
+    $('appId').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('saveAppBtn').click(); });
+    $('appId').addEventListener('change', function () {
+      var v = $('appId').value.trim().toLowerCase();
+      if (/^[0-9a-f]{32}$/.test(v)) lsSet(K.app, v);
+      refreshUI();
+    });
+    $('realmSelect').addEventListener('change', function () {
+      var v = this.value;
+      if (!REALMS[v]) v = 'asia';
+      lsSet(K.realm, v);
+      clearNotice();
+      $('results').classList.add('hidden');
+      setProgress('');
+      refreshUI();
+      showNotice('已切换到' + REALMS[v].label + '：' + (getToken() ? '该区服已授权，可以直接开始统计。' : '该区服还没有授权，请先点「登录并授权」。'), 'ok');
+    });
+    $('runBtn').onclick = run;
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
