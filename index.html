@@ -195,7 +195,8 @@
     na:   { label: '美服', api: 'https://api.worldofwarships.com/wows/',  auth: 'https://api.worldoftanks.com/wot/auth/login/' }
   };
   var YUYUKO = 'https://v3-api.wows.shinoaki.com/public/wows/encyclopedia/ship/info';
-  var K = { app: 'wfa.appId', realm: 'wfa.realm', tokens: 'wfa.tokens', pending: 'wfa.pendingRealm', enc: 'wfa.enc.v2.' };
+  var YUYUKO_LIST = 'https://v3-api.wows.shinoaki.com/public/wows/encyclopedia/ship/search';
+  var K = { app: 'wfa.appId', realm: 'wfa.realm', tokens: 'wfa.tokens', pending: 'wfa.pendingRealm', enc: 'wfa.enc.v2.', names: 'wfa.names.v1.' };
   var ENC_TTL = 7 * 24 * 3600 * 1000;
   var TYPE_ZH = { Battleship: '战列舰', Cruiser: '巡洋舰', Destroyer: '驱逐舰', AirCarrier: '航空母舰', Submarine: '潜艇' };
   var TYPE_ORDER = ['Battleship', 'Cruiser', 'Destroyer', 'AirCarrier', 'Submarine'];
@@ -338,13 +339,19 @@
   }
 
   async function apiGet(url) {
-    var res;
-    try { res = await fetch(url, { cache: 'no-store' }); }
-    catch (e) { throw new Error('网络请求失败，请检查网络连接后重试'); }
-    var j;
-    try { j = await res.json(); } catch (e) { throw new Error('接口返回了非 JSON 内容（HTTP ' + res.status + '）'); }
-    if (!j || j.status !== 'ok') throw apiError(j, res.status);
-    return j;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      var res;
+      try { res = await fetch(url, { cache: 'no-store' }); }
+      catch (e) { throw new Error('网络请求失败，请检查网络连接后重试'); }
+      var j;
+      try { j = await res.json(); } catch (e) { throw new Error('接口返回了非 JSON 内容（HTTP ' + res.status + '）'); }
+      if (j && j.status === 'ok') return j;
+      var er = (j && j.error) || {};
+      // 官方接口限流：等几秒自动重试
+      if (er.message === 'REQUEST_LIMIT_EXCEEDED' && attempt < 4) { await sleep(3000 * (attempt + 1)); continue; }
+      throw apiError(j, res.status);
+    }
+    throw new Error('Wargaming 接口请求过于频繁（限流），请稍等片刻再试');
   }
 
   function encKey() { return K.enc + getRealm(); }
@@ -369,7 +376,7 @@
       var d = j.data || {}, keys = Object.keys(d), added = 0;
       keys.forEach(function (k) { if (d[k]) { all[k] = d[k]; added++; } });
       if (keys.length < 100) break;
-      await sleep(120);
+      await sleep(600);
     }
     if (Object.keys(all).length < 100) throw new Error('舰船图鉴加载不完整，请稍后重试');
     lsSet(encKey(), { ts: Date.now(), data: all });
@@ -389,6 +396,37 @@
       }
     } catch (e) {}
     return null;
+  }
+
+  // 官方 API 的 zh-cn 是国服和谐译名（如「犮」「椿」「鲛」）；这里用 yuyuko 百科的区服译名（亚服原名，如「摩耶」「夕立」「大和」）
+  function namesKey() { return K.names + getRealm(); }
+  function getNamesCache() {
+    var c = lsGet(namesKey(), null);
+    if (c && c.ts && c.data && (Date.now() - c.ts) < ENC_TTL) return c.data;
+    return null;
+  }
+  function addYuyukoNames(names, recs) {
+    recs.forEach(function (r) {
+      var id = String(r.shipId), n = String(r.nameCn == null ? '' : r.nameCn).trim();
+      if (id && n && n.indexOf('IDS_') !== 0 && n !== '未知战舰') names[id] = n;
+    });
+  }
+  async function loadYuyukoNameMap(setProgress) {
+    var cached = getNamesCache();
+    if (cached) return cached;
+    setProgress('加载区服舰船中文名（yuyuko 百科，约 1000 艘）…');
+    var names = {};
+    var res, j;
+    try {
+      res = await fetch(YUYUKO_LIST + '?server=' + encodeURIComponent(getRealm()) + '&groupType=null',
+        { headers: { 'Yuyuko-Client-Type': 'web;1.0' } });
+      j = await res.json();
+    } catch (e) { throw new Error('yuyuko 舰名接口不可用'); }
+    if (!j || j.code !== 200 || !Array.isArray(j.data)) throw new Error('yuyuko 舰名接口异常');
+    addYuyukoNames(names, j.data);
+    if (Object.keys(names).length < 100) throw new Error('舰名数据不完整');
+    lsSet(namesKey(), { ts: Date.now(), data: names });
+    return names;
   }
 
   /* ================= 统计 ================= */
@@ -439,6 +477,12 @@
       // 3) 舰船图鉴
       var enc = await loadEncyclopedia(setProgress);
 
+      // 3.5) 区服中文舰名（yuyuko 百科；官方 zh-cn 是国服和谐译名，这里换成区服原名）
+      var names = {};
+      try {
+        names = await loadYuyukoNameMap(setProgress);
+      } catch (e) { names = {}; }
+
       // 4) 图鉴里没有的船 → yuyuko 补全
       var unknown = port.map(Number).filter(function (sid) { return !enc[String(sid)]; });
       var extraMeta = {};
@@ -455,7 +499,7 @@
         sid = Number(sid);
         var e = enc[String(sid)], meta;
         if (e) {
-          meta = { name: e.name, tier: Number(e.tier) || 0, type: e.type || '', nation: e.nation || '',
+          meta = { name: names[String(sid)] || e.name, tier: Number(e.tier) || 0, type: e.type || '', nation: e.nation || '',
                    cat: e.is_special ? 'special' : (e.is_premium ? 'premium' : 'tech') };
         } else if (extraMeta[sid]) {
           meta = extraMeta[sid];
@@ -600,7 +644,7 @@
       '<li><b>在港舰船 = ' + total + ' 艘</b>：来自官方 <span class="mono">wows/account/info?extra=private.port</span>（需 access_token；当前区服：' + esc(R().label) + '）。</li>' +
       '<li><b>是否开过</b>：以官方 <span class="mono">wows/ships/stats</span> 的 <span class="mono">battles</span> 字段（全部模式合计场次）判断；不在该接口返回内的在港船 = 0 场 = 从未开过，共 ' + never.length + ' 艘。开过的 ' + played.length + ' 艘里，只开过 1 场的 ' + oneBattle + ' 艘、≤3 场的 ' + low3 + ' 艘。</li>' +
       '<li><b>口径差异</b>：<span class="mono">ships/stats?in_garage=1</span> 可能还会多返回<b>已不在港口</b>的船（例如版本回收的试验型战舰、旧活动船 ID）。这些船不在 <span class="mono">private.port</span> 里，<b>未计入</b>「拥有」。</li>' +
-      '<li><b>图鉴外舰船</b>：官方图鉴没有词条的活动船 / 隐藏船（例如「远征者」），名称与等级由 yuyuko 百科（wows.shinoaki.com）补全。</li>' +
+      '<li><b>舰船中文名</b>：官方图鉴的 <span class="mono">zh-cn</span> 是国服和谐译名（例如 犮 / 椿 / 鲛），本工具改用 yuyuko 百科（wows.shinoaki.com）的区服译名，即亚服原名（例如 摩耶 / 夕立 / 大和）。图鉴里没有的活动船（例如「远征者」）同样由 yuyuko 百科补全。</li>' +
       '<li>只读查询，不改动账号；令牌只保存在你自己的浏览器 localStorage，有效期约 14 天；application_id 由你自己在 Wargaming 开发者后台注册。</li>' +
       '</ul><div class="foot">数据时间：' + new Date().toLocaleString('zh-CN', { hour12: false }) + ' · WoWS 舰队体检 · 作者：救兵鸽 · 感谢 yuyuko 百科</div></section>';
 

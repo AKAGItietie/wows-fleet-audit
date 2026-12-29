@@ -40,6 +40,7 @@ REALMS = {
     "na":   {"label": "美服", "api": "https://api.worldofwarships.com/wows/",  "auth": "https://api.worldoftanks.com/wot/auth/login/"},
 }
 YUYUKO_SHIP = "https://v3-api.wows.shinoaki.com/public/wows/encyclopedia/ship/info"
+YUYUKO_LIST = "https://v3-api.wows.shinoaki.com/public/wows/encyclopedia/ship/search"
 UA = "wows-fleet-audit/1.0 (+https://github.com/)"
 
 TYPE_ZH = {"Battleship": "战列舰", "Cruiser": "巡洋舰", "Destroyer": "驱逐舰", "AirCarrier": "航空母舰", "Submarine": "潜艇"}
@@ -130,17 +131,39 @@ def http_json(url: str, headers: dict | None = None, timeout: int = 60) -> dict:
 
 def wows_api(api_base: str, method: str, **params) -> dict:
     url = api_base + method + "/?" + urllib.parse.urlencode(params)
-    j = http_json(url, timeout=120)
-    if j.get("status") != "ok":
+    for attempt in range(5):
+        j = http_json(url, timeout=120)
+        if j.get("status") == "ok":
+            return j
         e = j.get("error") or {}
+        # 官方接口限流：等几秒自动重试
+        if e.get("message") == "REQUEST_LIMIT_EXCEEDED" and attempt < 4:
+            time.sleep(2.5 * (attempt + 1))
+            continue
         raise SystemExit(f"Wargaming 接口报错: {e.get('message')} (code {e.get('code')})")
-    return j
+    raise SystemExit("Wargaming 接口请求过于频繁（限流），请稍后重试。")
+
+
+def fetch_yuyuko_names(realm: str, log=print) -> dict[int, str]:
+    """yuyuko 百科的区服舰船中文名（亚服原名，非官方 zh-cn 的国服和谐译名）。一次请求拿全量，失败时返回空 dict。"""
+    names: dict[int, str] = {}
+    try:
+        j = http_json(f"{YUYUKO_LIST}?server={realm}&groupType=null",
+                      headers={"Yuyuko-Client-Type": "cli;1.0"}, timeout=60)
+        for r in (j.get("data") or []):
+            n = str(r.get("nameCn") or "").strip()
+            sid = r.get("shipId")
+            if sid and n and not n.startswith("IDS_") and n != "未知战舰":
+                names[int(sid)] = n
+    except Exception:
+        pass
+    return names
 
 
 def fetch_records(app_id: str, token: dict, log=print, realm: str = "asia") -> tuple[list[dict], str]:
     acct = token["account_id"]
     api_base = REALMS[realm]["api"]
-    log(f"[1/4] 读取港口舰船清单…（{REALMS[realm]['label']}）")
+    log(f"[1/5] 读取港口舰船清单…（{REALMS[realm]['label']}）")
     info = (wows_api(api_base, "account/info", application_id=app_id, account_id=acct, access_token=token["access_token"],
                      extra="private.port", fields="account_id,nickname,private.port").get("data") or {}).get(str(acct))
     if not info:
@@ -149,12 +172,12 @@ def fetch_records(app_id: str, token: dict, log=print, realm: str = "asia") -> t
     if not port:
         raise SystemExit("官方接口没有返回在港舰船清单（private.port 为空）。")
 
-    log(f"[2/4] 读取各舰战斗场次…（在港 {len(port)} 艘）")
+    log(f"[2/5] 读取各舰战斗场次…（在港 {len(port)} 艘）")
     arr = ((wows_api(api_base, "ships/stats", application_id=app_id, account_id=acct, access_token=token["access_token"],
                      in_garage="1", fields="ship_id,battles").get("data") or {}).get(str(acct))) or []
     battles = {int(s["ship_id"]): int(s.get("battles") or 0) for s in arr}
 
-    log("[3/4] 加载舰船图鉴（约 11 页）…")
+    log("[3/5] 加载舰船图鉴（约 11 页）…")
     enc: dict[str, dict] = {}
     page = 1
     while True:
@@ -167,12 +190,15 @@ def fetch_records(app_id: str, token: dict, log=print, realm: str = "asia") -> t
         if len(d) < 100:
             break
         page += 1
-        time.sleep(0.12)
+        time.sleep(0.6)
+
+    log("[4/5] 加载区服舰船中文名（yuyuko 百科）…")
+    yy_names = fetch_yuyuko_names(realm, log=log)
 
     extra_meta: dict[int, dict] = {}
     unknown = [sid for sid in port if str(sid) not in enc]
     if unknown:
-        log(f"[4/4] 补全图鉴外舰船名称…（{len(unknown)} 艘）")
+        log(f"[5/5] 补全图鉴外舰船名称…（{len(unknown)} 艘）")
         for sid in unknown:
             try:
                 j = http_json(f"{YUYUKO_SHIP}?server={realm}&shipId={sid}", headers={"Yuyuko-Client-Type": "cli;1.0"}, timeout=20)
@@ -191,7 +217,8 @@ def fetch_records(app_id: str, token: dict, log=print, realm: str = "asia") -> t
         e = enc.get(str(sid))
         if e:
             cat = "special" if e.get("is_special") else ("premium" if e.get("is_premium") else "tech")
-            name, tier, stype, nation = e.get("name"), int(e.get("tier") or 0), e.get("type") or "", e.get("nation") or ""
+            name = yy_names.get(sid) or e.get("name")
+            tier, stype, nation = int(e.get("tier") or 0), e.get("type") or "", e.get("nation") or ""
         elif sid in extra_meta:
             m = extra_meta[sid]
             name, tier, stype, nation, cat = m["name"], m["tier"], m["type"], m["nation"], m["cat"]
@@ -348,7 +375,7 @@ td.mono{{font-family:Consolas,monospace;font-size:12px;color:#94a3b8}} td.shipna
 <li><b>在港舰船 = {total} 艘</b>：来自官方 <span class="mono">wows/account/info?extra=private.port</span>（需 access_token；当前区服：{realm_label}）。</li>
 <li><b>是否开过</b>：以官方 <span class="mono">wows/ships/stats</span> 的 <span class="mono">battles</span> 字段（全部模式合计场次）判断；不在该接口返回内的在港船 = 0 场，共 {len(never)} 艘。</li>
 <li><b>口径差异</b>：<span class="mono">ships/stats?in_garage=1</span> 可能多返回已不在港口的船（版本回收的试验型战舰、旧活动船 ID 等），不在 <span class="mono">private.port</span> 里，未计入。</li>
-<li><b>图鉴外舰船</b>：名称与等级由 yuyuko 百科（wows.shinoaki.com）补全。</li>
+<li><b>舰船中文名</b>：官方图鉴的 zh-cn 是国服和谐译名（例如 犮 / 椿 / 鲛），本报告改用 yuyuko 百科（wows.shinoaki.com）的区服译名，即亚服原名（例如 摩耶 / 夕立 / 大和）；图鉴里没有的活动船同样由 yuyuko 百科补全。</li>
 <li>数据时间：{now} · 作者：救兵鸽 · 感谢 yuyuko 百科 · 本文件由 wows_fleet_audit.py 生成</li>
 </ul></section>
 </div></body></html>"""

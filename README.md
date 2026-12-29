@@ -41,8 +41,11 @@
 |---|---|
 | 在港舰船清单 | `wows/account/info`，`extra=private.port`（需要 access_token） |
 | 各舰战斗场次 | `wows/ships/stats`，`battles` 字段（全部模式合计） |
-| 船名 / 等级 / 舰种 / 国家 / 类别 | `wows/encyclopedia/ships`（zh-cn） |
+| 船名 / 等级 / 舰种 / 国家 / 类别 | `wows/encyclopedia/ships`（zh-cn，取自官方图鉴） |
+| 舰船中文名（区服原名） | yuyuko 百科 `encyclopedia/ship/search`（官方 `zh-cn` 是国服和谐译名，见下） |
 | 图鉴外舰船（活动船等） | yuyuko 百科 `encyclopedia/ship/info` |
+
+- 官方 API 的 `zh-cn` 船名是**国服和谐译名**（例如 犮 / 椿 / 鲛 / 鳗），而 `zh-sg` 区服译名官方接口不支持（返回 INVALID_LANGUAGE）。因此舰船中文名默认改用 yuyuko 百科的区服译名（亚服原名，例如 摩耶 / 夕立 / 大和），yuyuko 不可用时自动回退官方译名。
 
 - 「从未开过」= 在港舰船里没有出现在 `ships/stats` 返回记录中的那些（0 场）。
 - `ships/stats?in_garage=1` 有时会多返回**已经不在港口**的船（版本回收的试验型战舰、旧活动船 ID 等）。本项目以官方 `private.port`（港口清单）为准，这些船不计入。
